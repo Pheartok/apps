@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apps — Embersmith Studios</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-hover: #1e232d;
+      --border: #2a303c;
+      --text: #eef1f6;
+      --muted: #9aa3b2;
+      --accent: #e07a38;
+      --accent-hover: #f08a46;
+      --tag-bg: rgba(224, 122, 56, 0.14);
+      --tag-text: #f39b5e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 0 1.25rem;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 1.25rem 0;
+    }
+
+    .nav-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: 0.02em;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.25rem;
+      font-size: 0.95rem;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .nav-links a:hover,
+    .nav-links a:focus-visible {
+      color: var(--text);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    main {
+      flex: 1;
+      padding: 3rem 0 4rem;
+    }
+
+    .hero {
+      margin-bottom: 2.5rem;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.85rem, 4vw, 2.5rem);
+      line-height: 1.2;
+      margin-bottom: 0.75rem;
+    }
+
+    .hero p {
+      color: var(--muted);
+      max-width: 62ch;
+      font-size: 1.05rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1.25rem;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .card:hover {
+      background-color: var(--surface-hover);
+      border-color: #3a4252;
+    }
+
+    .badge {
+      display: inline-block;
+      background-color: var(--tag-bg);
+      color: var(--tag-text);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      margin-bottom: 0.75rem;
+      letter-spacing: 0.02em;
+    }
+
+    .card h2 {
+      font-size: 1.35rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .card p {
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-block;
+      background-color: var(--accent);
+      color: #111317;
+      font-weight: 600;
+      font-size: 0.92rem;
+      text-decoration: none;
+      padding: 0.6rem 1.05rem;
+      border-radius: 7px;
+      transition: background-color 0.15s ease;
+    }
+
+    .btn:hover,
+    .btn:focus-visible {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background-color: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover,
+    .btn-secondary:focus-visible {
+      background-color: rgba(255, 255, 255, 0.05);
+      border-color: #4b5568;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 1.5rem 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav-row">
+      <a class="brand" href="https://embersmithstudios.com">Embersmith Studios</a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="https://embersmithstudios.com">Home</a>
+        <a href="https://blogs.embersmithstudios.com">Blogs</a>
+        <a href="https://podcasts.embersmithstudios.com">Podcasts</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <section class="hero">
+        <h1>Studio Applications</h1>
+        <p>
+          Tools and web apps built by Embersmith Studios—starting with Firelight Chronicle
+          and HearthGuard AI.
+        </p>
+      </section>
+
+      <section class="grid" aria-label="Applications">
+        <article class="card">
+          <div>
+            <span class="badge">Video &amp; SEO</span>
+            <h2>Firelight Chronicle</h2>
+            <p>
+              Local-first video description and SEO tag generator designed to keep your
+              workflow fast without cloud lock-in.
+            </p>
+          </div>
+          <div class="card-actions">
+            <a class="btn" href="./firelight-chronicle/">Open App</a>
+            <a class="btn btn-secondary" href="https://embersmithstudios.com">Details</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <div>
+            <span class="badge">Home Maintenance</span>
+            <h2>HearthGuard AI</h2>
+            <p>
+              Practical home maintenance planning and upkeep tracking to stay ahead of
+              seasonal and routine house tasks.
+            </p>
+          </div>
+          <div class="card-actions">
+            <a class="btn" href="./hearthguard/">Open App</a>
+          </div>
+        </article>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>Embersmith Studios &middot; apps.embersmithstudios.com</p>
+    </div>
+  </footer>
+</body>
+</html>
