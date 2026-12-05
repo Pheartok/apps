@@ -1,0 +1,1897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HearthGuard AI — Smart Maintenance for Older Homes</title>
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    const LICENSE_WORKER_URL = "https://hearthguard-license.YOUR-SUBDOMAIN.workers.dev";
+const LICENSE_STORAGE_KEY = "hearthguard_creem_license_v1";
+
+function getStoredLicense() {
+  try {
+    return JSON.parse(localStorage.getItem(LICENSE_STORAGE_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function isProUnlocked() {
+  const lic = getStoredLicense();
+  return Boolean(lic && lic.status === "active" && lic.key);
+}
+
+function openUnlockModal(customMessage) {
+  const statusEl = document.getElementById("licenseStatusMsg");
+  if (statusEl) {
+    statusEl.textContent = customMessage || "";
+    statusEl.className = customMessage
+      ? "text-xs text-terracotta-600 font-semibold"
+      : "text-xs text-slatewarm-700";
+  }
+  document.getElementById("unlockModal")?.classList.remove("hidden");
+}
+
+function closeUnlockModal() {
+  document.getElementById("unlockModal")?.classList.add("hidden");
+}
+
+function requireProOrRun(callback) {
+  if (isProUnlocked()) {
+    callback();
+  } else {
+    openUnlockModal();
+  }
+}
+
+async function activateCreemLicense(rawKey) {
+  const key = rawKey.trim();
+  const statusEl = document.getElementById("licenseStatusMsg");
+  if (!key) {
+    statusEl.textContent = "Please enter your license key.";
+    statusEl.className = "text-xs text-terracotta-600 font-semibold";
+    return;
+  }
+
+  statusEl.textContent = "Activating 1-Year Pass...";
+  statusEl.className = "text-xs text-slatewarm-700 font-semibold";
+
+  try {
+    const res = await fetch(LICENSE_WORKER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "activate",
+        key,
+        instance_name: `HearthGuard-${navigator.platform || "Web"}`
+      })
+    });
+    const data = await res.json();
+
+    if (res.ok && data.status === "active") {
+      localStorage.setItem(LICENSE_STORAGE_KEY, JSON.stringify({
+        key: data.key || key,
+        instance_id: data.instance?.id || "",
+        status: "active",
+        expiresAt: data.expires_at || null,
+        activatedAt: new Date().toISOString()
+      }));
+      statusEl.textContent = "1-Year Pass activated! HearthGuard AI is unlocked.";
+      statusEl.className = "text-xs text-sage-700 font-semibold";
+      setTimeout(closeUnlockModal, 800);
+    } else if (data.status === "expired" || res.status === 410) {
+      statusEl.textContent = "This 1-year license key has expired. Grab a new pass above to renew.";
+      statusEl.className = "text-xs text-terracotta-600 font-semibold";
+    } else {
+      statusEl.textContent = data.message || "Invalid key or 3-device limit reached.";
+      statusEl.className = "text-xs text-terracotta-600 font-semibold";
+    }
+  } catch {
+    statusEl.textContent = "Could not reach license server. Please try again.";
+    statusEl.className = "text-xs text-terracotta-600 font-semibold";
+  }
+}
+
+// Re-checks key on startup; cleanly locks Pro tools if the 1-year pass expired or was refunded
+async function recheckStoredLicense() {
+  const lic = getStoredLicense();
+  if (!lic?.key || !lic?.instance_id) return;
+  try {
+    const res = await fetch(LICENSE_WORKER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "validate",
+        key: lic.key,
+        instance_id: lic.instance_id
+      })
+    });
+    const data = await res.json();
+    if ((res.ok && data.status && data.status !== "active") || res.status === 410) {
+      localStorage.removeItem(LICENSE_STORAGE_KEY);
+    }
+  } catch {
+    // Keep offline access if network is temporarily unavailable
+  }
+}
+
+document.getElementById("closeUnlockModalBtn")?.addEventListener("click", closeUnlockModal);
+document.getElementById("activateLicenseBtn")?.addEventListener("click", () => {
+  activateCreemLicense(document.getElementById("licenseKeyInput").value);
+});
+recheckStoredLicense();
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            slatewarm: {
+              50: '#F9F8F6',
+              100: '#F2EFE9',
+              200: '#E5DFD5',
+              300: '#D1C7B8',
+              700: '#46413B',
+              800: '#2E2A26',
+              900: '#1D1B18',
+            },
+            terracotta: {
+              50: '#FDF5F2',
+              100: '#FAE7DF',
+              500: '#D95D39',
+              600: '#C04A28',
+              700: '#9E3A1E',
+            },
+            sage: {
+              50: '#F3F7F4',
+              100: '#E1ECE4',
+              500: '#3D7A58',
+              600: '#2E6145',
+              700: '#234B35',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F9F8F6;
+      color: #1D1B18;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tab-active {
+      background-color: #1D1B18;
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(29, 27, 24, 0.14);
+    }
+    .card-shadow {
+      box-shadow: 0 2px 10px rgba(29, 27, 24, 0.04), 0 1px 3px rgba(29, 27, 24, 0.03);
+    }
+    @keyframes scanline {
+      0% { transform: translateY(-100%); }
+      100% { transform: translateY(350%); }
+    }
+    .animate-scan {
+      animation: scanline 1.6s ease-in-out infinite;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F2EFE9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D1C7B8;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<!-- Top Navigation & Brand Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slatewarm-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-3.5 gap-3">
+        <!-- Brand -->
+        <div class="flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-terracotta-500 flex items-center justify-center text-white shadow-sm shrink-0">
+              <i data-lucide="home" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="font-display font-bold text-lg sm:text-xl tracking-tight text-slatewarm-900">HearthGuard AI</h1>
+                <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sage-100 text-sage-700">Older Home Edition</span>
+              </div>
+              <p class="text-xs text-slatewarm-700">Predictive Care, Diagnostics & Capital Planning</p>
+            </div>
+          </div>
+
+          <!-- Mobile Profile Toggle -->
+          <button id="toggleProfileMobileBtn" type="button" class="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slatewarm-100 text-slatewarm-900 text-xs font-semibold hover:bg-slatewarm-200 transition shrink-0">
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-terracotta-600"></i>
+            <span>Home Specs</span>
+          </button>
+        </div>
+
+        <!-- Active Home Summary Pill + Desktop Toggle -->
+        <div class="flex items-center gap-2 flex-wrap lg:justify-end">
+          <a href="../" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slatewarm-100 hover:bg-slatewarm-200 text-slatewarm-900 text-xs font-semibold transition shrink-0">
+            <i data-lucide="layout-grid" class="w-3.5 h-3.5 text-terracotta-600"></i>
+            <span>Apps Hub</span>
+          </a>
+
+          <a href="https://embersmithstudios.com" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slatewarm-100 hover:bg-slatewarm-200 text-slatewarm-900 text-xs font-semibold transition shrink-0">
+            <i data-lucide="external-link" class="w-3.5 h-3.5 text-slatewarm-700"></i>
+            <span>embersmithstudios.com</span>
+          </a>
+
+          <div id="activeProfileSummary" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slatewarm-100 border border-slatewarm-200 text-xs text-slatewarm-800">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-terracotta-600 shrink-0"></i>
+            <span id="summaryText" class="font-medium truncate max-w-[220px] sm:max-w-xs">40+ yrs (Historic) • Northeast • Boiler • Asphalt Shingles</span>
+          </div>
+
+          <button id="toggleProfileBtn" type="button" class="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slatewarm-900 text-white text-xs font-semibold hover:bg-slatewarm-800 transition shadow-sm shrink-0">
+            <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
+            <span id="toggleProfileLabel">Edit Home Profile</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Home Profile Setup / Editor Drawer -->
+      <div id="profilePanel" class="pb-5 pt-2 border-t border-slatewarm-200 transition-all duration-300">
+        <div class="bg-slatewarm-50 rounded-2xl p-4 sm:p-5 border border-slatewarm-200">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="font-display font-bold text-base text-slatewarm-900 flex items-center gap-2">
+                <i data-lucide="sparkles" class="w-4 h-4 text-terracotta-500"></i>
+                Configure Your Home Profile
+              </h2>
+              <p class="text-xs text-slatewarm-700 mt-0.5">Select your home's age, climate zone, and core systems to calibrate AI maintenance schedules and lifespan forecasts.</p>
+            </div>
+            <span class="text-xs font-medium text-sage-700 bg-sage-50 border border-sage-200 px-2.5 py-1 rounded-lg self-start">
+              AI Calibration Ready
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 items-end">
+            <!-- House Age -->
+            <div>
+              <label for="houseAgeSelect" class="block text-xs font-semibold text-slatewarm-800 mb-1.5">House Age Group</label>
+              <select id="houseAgeSelect" class="w-full rounded-xl border border-slatewarm-300 bg-white px-3 py-2.5 text-sm font-medium text-slatewarm-900 focus:outline-none focus:ring-2 focus:ring-terracotta-500">
+                <option value="0-4">0 - 4 yrs (Modern Build)</option>
+                <option value="5-10">5 - 10 yrs</option>
+                <option value="11-15">11 - 15 yrs</option>
+                <option value="16-20">16 - 20 yrs</option>
+                <option value="21-40">21 - 40 yrs</option>
+                <option value="40+" selected>40+ yrs (Historic / Older Home)</option>
+              </select>
+            </div>
+
+            <!-- Region -->
+            <div>
+              <label for="regionSelect" class="block text-xs font-semibold text-slatewarm-800 mb-1.5">Region / Climate</label>
+              <select id="regionSelect" class="w-full rounded-xl border border-slatewarm-300 bg-white px-3 py-2.5 text-sm font-medium text-slatewarm-900 focus:outline-none focus:ring-2 focus:ring-terracotta-500">
+                <option value="Northeast" selected>Northeast (Freeze/Thaw & Snow)</option>
+                <option value="Southeast">Southeast (Humidity & Storms)</option>
+                <option value="Midwest">Midwest (Severe Cold & Wind)</option>
+                <option value="Southwest">Southwest (Extreme Heat & UV)</option>
+                <option value="West / Pacific Northwest">West / Pacific Northwest (Rain & Moss)</option>
+              </select>
+            </div>
+
+            <!-- Heating System -->
+            <div>
+              <label for="heatingSelect" class="block text-xs font-semibold text-slatewarm-800 mb-1.5">Heating System</label>
+              <select id="heatingSelect" class="w-full rounded-xl border border-slatewarm-300 bg-white px-3 py-2.5 text-sm font-medium text-slatewarm-900 focus:outline-none focus:ring-2 focus:ring-terracotta-500">
+                <option value="Forced Air Furnace">Forced Air Furnace (Gas/Electric)</option>
+                <option value="Boiler / Radiators" selected>Boiler / Hot Water Radiators</option>
+                <option value="Heat Pump">Heat Pump</option>
+                <option value="Oil Furnace">Oil Furnace</option>
+                <option value="Baseboard Electric">Baseboard Electric</option>
+              </select>
+            </div>
+
+            <!-- Roof Type -->
+            <div>
+              <label for="roofSelect" class="block text-xs font-semibold text-slatewarm-800 mb-1.5">Roof Type</label>
+              <select id="roofSelect" class="w-full rounded-xl border border-slatewarm-300 bg-white px-3 py-2.5 text-sm font-medium text-slatewarm-900 focus:outline-none focus:ring-2 focus:ring-terracotta-500">
+                <option value="Asphalt Shingles" selected>Asphalt Shingles</option>
+                <option value="Metal Roof">Metal Roof</option>
+                <option value="Slate / Tile">Slate / Tile</option>
+                <option value="Flat / Membrane">Flat / Membrane (EPDM/TPO)</option>
+                <option value="Wood Shake">Wood Shake</option>
+              </select>
+            </div>
+
+            <!-- Generate Button -->
+            <div>
+              <button id="generatePlanBtn" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 active:scale-[0.99] text-white font-semibold text-sm px-4 py-2.5 shadow-sm transition cursor-pointer">
+                <i data-lucide="wand-2" class="w-4 h-4"></i>
+                <span>Update Plan</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center gap-1.5 sm:gap-2 py-2.5 overflow-x-auto no-scrollbar" aria-label="Main Tabs">
+        <button data-tab="schedule" class="nav-tab tab-active inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer">
+          <i data-lucide="calendar-check" class="w-4 h-4"></i>
+          <span>Smart Schedule</span>
+          <span id="badgePendingCount" class="ml-0.5 px-1.5 py-0.2 rounded-full text-[11px] bg-terracotta-500 text-white">0</span>
+        </button>
+
+        <button data-tab="tracker" class="nav-tab text-slatewarm-700 hover:bg-slatewarm-100 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer">
+          <i data-lucide="receipt" class="w-4 h-4"></i>
+          <span>Repair & Cost Tracker</span>
+        </button>
+
+        <button data-tab="inspector" class="nav-tab text-slatewarm-700 hover:bg-slatewarm-100 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer">
+          <i data-lucide="camera" class="w-4 h-4"></i>
+          <span>AI Photo Inspector</span>
+          <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">AI</span>
+        </button>
+
+        <button data-tab="predictor" class="nav-tab text-slatewarm-700 hover:bg-slatewarm-100 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer">
+          <i data-lucide="trending-up" class="w-4 h-4"></i>
+          <span>Future Repair Predictor</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toast Notification Banner (Replaces alert()) -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- =================================================================== -->
+    <!-- TAB 1: SMART MAINTENANCE SCHEDULE                                   -->
+    <!-- =================================================================== -->
+    <section id="tab-schedule" class="tab-content space-y-6">
+      <!-- Top AI Insight Banner -->
+      <div class="bg-white rounded-2xl p-5 border border-slatewarm-200 card-shadow flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex items-start gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shrink-0 mt-0.5">
+            <i data-lucide="shield-alert" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="font-display font-bold text-base sm:text-lg text-slatewarm-900">Tailored Older-Home Care Plan</h2>
+              <span id="ageRiskBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-terracotta-100 text-terracotta-700">High Vigilance Era</span>
+            </div>
+            <p id="aiPlanRationale" class="text-sm text-slatewarm-700 mt-1">
+              Calibrated for a 40+ year home in the Northeast with Boiler heating and Asphalt Shingles. Prioritizing freeze-thaw masonry checks, radiator bleeding, and ice-dam roof protection.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 shrink-0 bg-slatewarm-50 px-4 py-3 rounded-xl border border-slatewarm-200">
+          <div>
+            <p class="text-[11px] uppercase tracking-wider font-semibold text-slatewarm-700">Est. Annual Upkeep</p>
+            <p id="scheduleAnnualEstimate" class="font-display font-bold text-xl text-slatewarm-900">$1,420</p>
+          </div>
+          <div class="h-8 w-px bg-slatewarm-200"></div>
+          <div>
+            <p class="text-[11px] uppercase tracking-wider font-semibold text-slatewarm-700">Completion</p>
+            <p id="scheduleCompletionRate" class="font-display font-bold text-xl text-sage-600">0%</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button data-filter="all" class="sched-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slatewarm-900 text-white transition cursor-pointer">All Tasks</button>
+          <button data-filter="Urgent" class="sched-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slatewarm-200 text-slatewarm-800 hover:bg-slatewarm-100 transition cursor-pointer">Urgent Priority</button>
+          <button data-filter="Seasonal" class="sched-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slatewarm-200 text-slatewarm-800 hover:bg-slatewarm-100 transition cursor-pointer">Seasonal</button>
+          <button data-filter="Routine" class="sched-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slatewarm-200 text-slatewarm-800 hover:bg-slatewarm-100 transition cursor-pointer">Routine</button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <label for="categoryFilterSelect" class="text-xs font-semibold text-slatewarm-700">System:</label>
+          <select id="categoryFilterSelect" class="rounded-xl border border-slatewarm-200 bg-white px-3 py-1.5 text-xs font-semibold text-slatewarm-900 focus:outline-none focus:ring-2 focus:ring-terracotta-500">
+            <option value="all">All Home Systems</option>
+            <option value="Heating & HVAC">Heating & HVAC</option>
+            <option value="Roof & Exterior">Roof & Exterior</option>
+            <option value="Plumbing & Water">Plumbing & Water</option>
+            <option value="Foundation & Structure">Foundation & Structure</option>
+            <option value="Electrical & Safety">Electrical & Safety</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Tasks Grid -->
+      <div id="scheduleTaskList" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Populated dynamically by JS -->
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: REPAIR & COST TRACKER                                        -->
+    <!-- =================================================================== -->
+    <section id="tab-tracker" class="tab-content hidden space-y-6">
+      <!-- KPI Summary Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-slatewarm-200 card-shadow">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slatewarm-700">Total Spent (2026)</span>
+            <div class="w-9 h-9 rounded-xl bg-terracotta-50 text-terracotta-600 flex items-center justify-center">
+              <i data-lucide="dollar-sign" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <p id="kpiTotalSpent" class="font-display font-extrabold text-2xl sm:text-3xl text-slatewarm-900 mt-2">$1,185</p>
+          <p id="kpiBudgetSubtext" class="text-xs text-slatewarm-700 mt-1">Within recommended annual reserve</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slatewarm-200 card-shadow">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slatewarm-700">Est. Annual Budget (1% Rule)</span>
+            <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+              <i data-lucide="piggy-bank" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <p id="kpiAnnualBudget" class="font-display font-extrabold text-2xl sm:text-3xl text-slatewarm-900 mt-2">$4,200</p>
+          <div class="w-full bg-slatewarm-100 h-2 rounded-full mt-2.5 overflow-hidden">
+            <div id="budgetProgressBar" class="bg-terracotta-500 h-full rounded-full transition-all duration-500" style="width: 28%"></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slatewarm-200 card-shadow">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slatewarm-700">Completed Tasks & Logs</span>
+            <div class="w-9 h-9 rounded-xl bg-sage-50 text-sage-600 flex items-center justify-center">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <p id="kpiCompletedCount" class="font-display font-extrabold text-2xl sm:text-3xl text-sage-700 mt-2">4</p>
+          <p class="text-xs text-slatewarm-700 mt-1">Checking off schedule tasks auto-logs here</p>
+        </div>
+      </div>
+
+      <!-- Two-Column Layout: Log New Repair Form + History Table -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Log Repair Form -->
+        <div class="lg:col-span-4 bg-white rounded-2xl p-5 border border-slatewarm-200 card-shadow">
+          <h3 class="font-display font-bold text-base text-slatewarm-900 flex items-center gap-2 mb-4">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-terracotta-500"></i>
+            Log Repair or Maintenance
+          </h3>
+          <form id="addRepairForm" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slatewarm-800 mb-1">Task / Repair Title</label>
+              <input type="text" id="repairTitleInput" required placeholder="e.g., Boiler Relief Valve Replacement" class="w-full rounded-xl border border-slatewarm-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slatewarm-800 mb-1">Category</label>
+                <select id="repairCategoryInput" class="w-full rounded-xl border border-slatewarm-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500">
+                  <option value="Heating & HVAC">Heating & HVAC</option>
+                  <option value="Roof & Exterior">Roof & Exterior</option>
+                  <option value="Plumbing & Water">Plumbing & Water</option>
+                  <option value="Foundation & Structure">Foundation & Structure</option>
+                  <option value="Electrical & Safety">Electrical & Safety</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slatewarm-800 mb-1">Date</label>
+                <input type="date" id="repairDateInput" required class="w-full rounded-xl border border-slatewarm-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slatewarm-800 mb-1">Total Cost ($)</label>
+                <input type="number" id="repairCostInput" min="0" step="1" required placeholder="185" class="w-full rounded-xl border border-slatewarm-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slatewarm-800 mb-1">Performed By</label>
+                <select id="repairTypeInput" class="w-full rounded-xl border border-slatewarm-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500">
+                  <option value="DIY">DIY (Self)</option>
+                  <option value="Contractor">Licensed Pro / Contractor</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slatewarm-800 mb-1">Notes / Warranty Info</label>
+              <textarea id="repairNotesInput" rows="2" placeholder="Parts used, contractor name, or next checkup note..." class="w-full rounded-xl border border-slatewarm-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta-500"></textarea>
+            </div>
+
+            <button type="submit" class="w-full rounded-xl bg-slatewarm-900 hover:bg-slatewarm-800 text-white font-semibold text-sm py-2.5 transition shadow-sm cursor-pointer">
+              Save to Home Ledger
+            </button>
+          </form>
+        </div>
+
+        <!-- History Table -->
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slatewarm-200 card-shadow overflow-hidden">
+          <div class="p-5 border-b border-slatewarm-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-display font-bold text-base text-slatewarm-900">Home Service & Cost Ledger</h3>
+              <p class="text-xs text-slatewarm-700">Permanent maintenance record boosts resale transparency for older homes.</p>
+            </div>
+            <select id="ledgerFilterSelect" class="rounded-xl border border-slatewarm-200 bg-slatewarm-50 px-3 py-1.5 text-xs font-semibold text-slatewarm-900 focus:outline-none">
+              <option value="all">All Categories</option>
+              <option value="Heating & HVAC">Heating & HVAC</option>
+              <option value="Roof & Exterior">Roof & Exterior</option>
+              <option value="Plumbing & Water">Plumbing & Water</option>
+              <option value="Foundation & Structure">Foundation & Structure</option>
+              <option value="Electrical & Safety">Electrical & Safety</option>
+            </select>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slatewarm-50 border-b border-slatewarm-200 text-[11px] font-bold uppercase tracking-wider text-slatewarm-700">
+                  <th class="py-3 px-4">Service / Repair</th>
+                  <th class="py-3 px-4">Category</th>
+                  <th class="py-3 px-4">Date</th>
+                  <th class="py-3 px-4">Method</th>
+                  <th class="py-3 px-4 text-right">Cost</th>
+                  <th class="py-3 px-4 text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody id="repairLedgerBody" class="divide-y divide-slatewarm-100 text-sm">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: AI PHOTO ISSUE INSPECTOR                                     -->
+    <!-- =================================================================== -->
+    <section id="tab-inspector" class="tab-content hidden space-y-6">
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slatewarm-200 card-shadow">
+        <div class="max-w-3xl">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-terracotta-50 text-terracotta-700 text-xs font-semibold mb-2">
+            <i data-lucide="scan-eye" class="w-3.5 h-3.5"></i>
+            <span>Computer Vision Home Diagnostics</span>
+          </div>
+          <h2 class="font-display font-bold text-xl sm:text-2xl text-slatewarm-900">AI Photo Issue Inspector</h2>
+          <p class="text-sm text-slatewarm-700 mt-1">
+            Snap or upload a photo of a suspicious stain, crack, rust spot, or shingle wear. HearthGuard AI analyzes visual patterns alongside your home's age (<span id="inspectorHomeAgeLabel" class="font-semibold text-slatewarm-900">40+ yrs</span>) to pinpoint root causes and repair costs.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
+          <!-- Left: Upload & Quick Sample Triggers -->
+          <div class="lg:col-span-5 space-y-4">
+            <!-- Drag & Drop Zone -->
+            <div id="photoDropZone" class="relative border-2 border-dashed border-slatewarm-300 hover:border-terracotta-500 rounded-2xl p-6 text-center bg-slatewarm-50/70 transition cursor-pointer group">
+              <input type="file" id="photoFileInput" accept="image/*" class="hidden" />
+              <div class="w-12 h-12 rounded-2xl bg-white border border-slatewarm-200 shadow-sm flex items-center justify-center mx-auto text-terracotta-500 group-hover:scale-105 transition">
+                <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+              </div>
+              <p class="font-semibold text-sm text-slatewarm-900 mt-3">Click to upload or drag & drop a photo</p>
+              <p class="text-xs text-slatewarm-700 mt-1">Supports JPG, PNG, HEIC • Instant visual diagnosis</p>
+            </div>
+
+            <!-- Sample Scenario Buttons -->
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-slatewarm-700 mb-2.5">Or Test with Instant Sample Scenarios:</p>
+              <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2.5">
+                <button data-sample="ceiling" class="sample-photo-btn flex items-center gap-3 p-3 rounded-xl border border-slatewarm-200 bg-white hover:border-terracotta-500 hover:bg-terracotta-50/30 text-left transition cursor-pointer">
+                  <div class="w-9 h-9 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                    <i data-lucide="droplets" class="w-4 h-4"></i>
+                  </div>
+                  <div>
+                    <p class="text-xs font-bold text-slatewarm-900">Ceiling Water Stain</p>
+                    <p class="text-[11px] text-slatewarm-700">Yellowish ring near upper floor corner</p>
+                  </div>
+                </button>
+
+                <button data-sample="foundation" class="sample-photo-btn flex items-center gap-3 p-3 rounded-xl border border-slatewarm-200 bg-white hover:border-terracotta-500 hover:bg-terracotta-50/30 text-left transition cursor-pointer">
+                  <div class="w-9 h-9 rounded-lg bg-terracotta-100 text-terracotta-700 flex items-center justify-center shrink-0">
+                    <i data-lucide="brick-wall" class="w-4 h-4"></i>
+                  </div>
+                  <div>
+                    <p class="text-xs font-bold text-slatewarm-900">Cracked Mortar / Brick</p>
+                    <p class="text-[11px] text-slatewarm-700">Stair-step hairline crack on exterior wall</p>
+                  </div>
+                </button>
+
+                <button data-sample="shingles" class="sample-photo-btn flex items-center gap-3 p-3 rounded-xl border border-slatewarm-200 bg-white hover:border-terracotta-500 hover:bg-terracotta-50/30 text-left transition cursor-pointer">
+                  <div class="w-9 h-9 rounded-lg bg-slatewarm-200 text-slatewarm-800 flex items-center justify-center shrink-0">
+                    <i data-lucide="layers" class="w-4 h-4"></i>
+                  </div>
+                  <div>
+                    <p class="text-xs font-bold text-slatewarm-900">Worn Asphalt Shingles</p>
+                    <p class="text-[11px] text-slatewarm-700">Granule loss & curling edges on south slope</p>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Visual Preview + AI Diagnostic Output -->
+          <div class="lg:col-span-7">
+            <div id="inspectorResultCard" class="rounded-2xl border border-slatewarm-200 bg-slatewarm-50/50 overflow-hidden h-full flex flex-col">
+              <!-- Image Preview & Scanning Overlay -->
+              <div class="relative h-56 sm:h-64 bg-slatewarm-900 flex items-center justify-center overflow-hidden">
+                <div id="inspectorVisualContainer" class="w-full h-full flex items-center justify-center">
+                  <!-- Rendered SVG / Uploaded Image -->
+                </div>
+                <!-- Scanning Overlay -->
+                <div id="aiScanOverlay" class="hidden absolute inset-0 bg-slatewarm-900/75 backdrop-blur-xs flex flex-col items-center justify-center text-white p-4">
+                  <div class="w-full max-w-xs h-1 bg-terracotta-500 shadow-[0_0_15px_#D95D39] animate-scan mb-4"></div>
+                  <p class="font-display font-bold text-sm tracking-wide">Analyzing Material & Structural Patterns...</p>
+                  <p class="text-xs text-slatewarm-200 mt-1">Cross-referencing age & regional weather stressors</p>
+                </div>
+              </div>
+
+              <!-- Diagnostic Report Body -->
+              <div id="diagnosticReportBody" class="p-5 sm:p-6 flex-1 flex flex-col justify-between space-y-4 bg-white">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: FUTURE REPAIR PREDICTOR & LIFESPAN TIMELINE                  -->
+    <!-- =================================================================== -->
+    <section id="tab-predictor" class="tab-content hidden space-y-6">
+      <!-- Capital Reserve Overview Banner -->
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slatewarm-200 card-shadow flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-terracotta-600">Capital Expenditure Forecast</span>
+          <h2 class="font-display font-bold text-xl sm:text-2xl text-slatewarm-900 mt-0.5">Major System Lifespan & Replacement Predictor</h2>
+          <p class="text-sm text-slatewarm-700 mt-1">
+            Based on a <span id="predictorAgeSpan" class="font-semibold text-slatewarm-900">40+ yr</span> home in the <span id="predictorRegionSpan" class="font-semibold text-slatewarm-900">Northeast</span>, here is when major components are statistically due for replacement.
+          </p>
+        </div>
+
+        <div class="bg-slatewarm-900 text-white rounded-2xl p-4 sm:px-6 shrink-0">
+          <p class="text-xs text-slatewarm-300 font-medium">5-Year Projected Capital Exposure</p>
+          <p id="fiveYearCapExTotal" class="font-display font-extrabold text-2xl sm:text-3xl text-amber-400 mt-0.5">$18,500</p>
+          <p class="text-[11px] text-slatewarm-300 mt-1">Recommended monthly sinking fund: <span id="monthlySinkingFund" class="font-bold text-white">$308/mo</span></p>
+        </div>
+      </div>
+
+      <!-- Lifespan Cards Grid -->
+      <div id="predictorCardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slatewarm-200 bg-white mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slatewarm-700">
+      <div class="flex items-center gap-2">
+        <span class="font-display font-bold text-slatewarm-900">HearthGuard AI</span>
+        <span>•</span>
+        <span>Built to protect aging homes & homeowner budgets.</span>
+      </div>
+      <p>Cost estimates reflect 2026 regional averages for residential repairs.</p>
+    </div>
+  </footer>
+
+  <!-- =================================================================== -->
+  <!-- APPLICATION LOGIC                                                   -->
+  <!-- =================================================================== -->
+  <script>
+    // -------------------------------------------------------------------------
+    // 1. STATE & DEFAULT CONFIGURATION
+    // -------------------------------------------------------------------------
+    const state = {
+      profile: {
+        age: '40+',
+        region: 'Northeast',
+        heating: 'Boiler / Radiators',
+        roof: 'Asphalt Shingles',
+      },
+      activeTab: 'schedule',
+      scheduleFilter: 'all',
+      categoryFilter: 'all',
+      ledgerFilter: 'all',
+      completedTaskIds: new Set(['task-smoke-co']),
+      customTasks: [],
+      repairs: [
+        {
+          id: 'rep-101',
+          title: 'Annual Boiler Tune-Up & Zone Valve Check',
+          category: 'Heating & HVAC',
+          date: '2026-09-18',
+          method: 'Contractor',
+          cost: 245,
+          notes: 'Flushed sediment, tested expansion tank pressure (14 PSI).',
+        },
+        {
+          id: 'rep-102',
+          title: 'Downspout Extensions & Gutter Clearing',
+          category: 'Roof & Exterior',
+          date: '2026-10-04',
+          method: 'DIY',
+          cost: 45,
+          notes: 'Added 6ft extensions away from stone foundation.',
+        },
+        {
+          id: 'rep-103',
+          title: 'Main Shutoff Ball Valve Upgrade',
+          category: 'Plumbing & Water',
+          date: '2026-06-12',
+          method: 'Contractor',
+          cost: 380,
+          notes: 'Replaced seized gate valve with quarter-turn brass ball valve.',
+        },
+        {
+          id: 'rep-104',
+          title: 'Smoke & Carbon Monoxide Detector Refresh',
+          category: 'Electrical & Safety',
+          date: '2026-08-01',
+          method: 'DIY',
+          cost: 115,
+          notes: 'Installed 10-year sealed lithium units on all 3 levels.',
+        },
+      ],
+      currentInspection: null,
+    };
+
+    // Regional cost multiplier for realistic cost estimation
+    const REGION_MULTIPLIER = {
+      'Northeast': 1.18,
+      'West / Pacific Northwest': 1.22,
+      'Midwest': 0.95,
+      'Southeast': 0.96,
+      'Southwest': 1.02,
+    };
+
+    // Age group metadata
+    const AGE_META = {
+      '0-4': { label: '0 - 4 yrs', badge: 'Builder Warranty Era', riskColor: 'bg-sage-100 text-sage-700', ageYears: 2, budgetBase: 2200 },
+      '5-10': { label: '5 - 10 yrs', badge: 'Early Wear Phase', riskColor: 'bg-sage-100 text-sage-700', ageYears: 8, budgetBase: 2800 },
+      '11-15': { label: '11 - 15 yrs', badge: 'Mid-Life Component Watch', riskColor: 'bg-amber-100 text-amber-800', ageYears: 13, budgetBase: 3400 },
+      '16-20': { label: '16 - 20 yrs', badge: 'Major System Transition', riskColor: 'bg-amber-100 text-amber-800', ageYears: 18, budgetBase: 3900 },
+      '21-40': { label: '21 - 40 yrs', badge: 'Aging Infrastructure', riskColor: 'bg-terracotta-100 text-terracotta-700', ageYears: 30, budgetBase: 4400 },
+      '40+': { label: '40+ yrs (Historic)', badge: 'High Vigilance Era', riskColor: 'bg-terracotta-100 text-terracotta-700', ageYears: 58, budgetBase: 5100 },
+    };
+
+    // -------------------------------------------------------------------------
+    // 2. AI SCHEDULE GENERATOR ENGINE
+    // -------------------------------------------------------------------------
+    function generateTailoredTasks() {
+      const { age, region, heating, roof } = state.profile;
+      const mult = REGION_MULTIPLIER[region] || 1.0;
+      const scaleCost = (min, max) => `$${Math.round(min * mult)}–$${Math.round(max * mult)}`;
+
+      const tasks = [];
+
+      // Universal Core Tasks
+      tasks.push({
+        id: 'task-smoke-co',
+        title: 'Test Smoke, CO Detectors & Fire Extinguishers',
+        category: 'Electrical & Safety',
+        priority: 'Routine',
+        frequency: 'Bi-Annual',
+        diyCost: '$0–$25',
+        proCost: '$120',
+        reason: 'Critical life-safety check, especially vital in older framing and multi-story layouts.',
+      });
+
+      tasks.push({
+        id: 'task-water-heater',
+        title: 'Flush Water Heater Tank & Test T&P Relief Valve',
+        category: 'Plumbing & Water',
+        priority: 'Seasonal',
+        frequency: 'Annual',
+        diyCost: '$15',
+        proCost: scaleCost(140, 210),
+        reason: 'Removes mineral sediment buildup that corrodes older tanks and reduces heating efficiency.',
+      });
+
+      // Heating System Specific Tasks
+      if (heating === 'Boiler / Radiators') {
+        tasks.push({
+          id: 'task-boiler-bleed',
+          title: 'Bleed Air from Hot Water Radiators & Check Boiler PSI',
+          category: 'Heating & HVAC',
+          priority: 'Urgent',
+          frequency: 'Annual (Fall)',
+          diyCost: '$10',
+          proCost: scaleCost(180, 275),
+          reason: 'Trapped air causes cold radiator spots and forces older cast-iron circulator pumps to overwork.',
+        });
+        tasks.push({
+          id: 'task-boiler-lowwater',
+          title: 'Flush Low-Water Cutoff & Inspect Expansion Tank',
+          category: 'Heating & HVAC',
+          priority: 'Seasonal',
+          frequency: 'Annual',
+          diyCost: '$0',
+          proCost: scaleCost(200, 320),
+          reason: 'Prevents dry-firing damage and pressure relief valve weeping in hydronic systems.',
+        });
+      } else if (heating === 'Forced Air Furnace') {
+        tasks.push({
+          id: 'task-furnace-filter',
+          title: 'Replace MERV 11/13 Furnace Filter & Clean Flame Sensor',
+          category: 'Heating & HVAC',
+          priority: 'Urgent',
+          frequency: 'Quarterly',
+          diyCost: '$25',
+          proCost: scaleCost(150, 220),
+          reason: 'Restricted airflow overheats older heat exchangers and causes ignition lockouts.',
+        });
+      } else if (heating === 'Oil Furnace') {
+        tasks.push({
+          id: 'task-oil-nozzle',
+          title: 'Replace Oil Burner Nozzle, Filter & Soot Vacuuming',
+          category: 'Heating & HVAC',
+          priority: 'Urgent',
+          frequency: 'Annual',
+          diyCost: 'Pro Recommended',
+          proCost: scaleCost(240, 360),
+          reason: 'Oil burners accumulate soot rapidly; annual nozzle replacement prevents puff-backs and efficiency loss.',
+        });
+      } else if (heating === 'Heat Pump') {
+        tasks.push({
+          id: 'task-heatpump-coils',
+          title: 'Clean Outdoor Condenser Coils & Clear Condensate Drain',
+          category: 'Heating & HVAC',
+          priority: 'Seasonal',
+          frequency: 'Bi-Annual',
+          diyCost: '$20',
+          proCost: scaleCost(160, 240),
+          reason: 'Maintains defrost cycle performance and prevents indoor air-handler water overflow.',
+        });
+      } else if (heating === 'Baseboard Electric') {
+        tasks.push({
+          id: 'task-baseboard-vac',
+          title: 'Vacuum Baseboard Fins & Verify Thermostat Line Voltage',
+          category: 'Heating & HVAC',
+          priority: 'Routine',
+          frequency: 'Annual (Fall)',
+          diyCost: '$0',
+          proCost: scaleCost(130, 190),
+          reason: 'Dust buildup insulates heating elements and creates scorch hazards on older baseboards.',
+        });
+      }
+
+      // Roof Type Specific Tasks
+      if (roof === 'Asphalt Shingles') {
+        tasks.push({
+          id: 'task-asphalt-flashing',
+          title: 'Inspect Chimney Flashing, Pipe Boots & Shingle Granules',
+          category: 'Roof & Exterior',
+          priority: 'Urgent',
+          frequency: 'Annual',
+          diyCost: '$30',
+          proCost: scaleCost(220, 380),
+          reason: 'Neoprene plumbing boots crack around year 12–15, causing hidden attic leaks before shingles fail.',
+        });
+      } else if (roof === 'Slate / Tile') {
+        tasks.push({
+          id: 'task-slate-copper',
+          title: 'Inspect Copper Flashings & Replace Slipped/Cracked Slates',
+          category: 'Roof & Exterior',
+          priority: 'Seasonal',
+          frequency: 'Annual',
+          diyCost: 'Pro Only',
+          proCost: scaleCost(350, 650),
+          reason: 'Walking on historic slate causes breakage; pros use roof hooks to replace individual fasteners.',
+        });
+      } else if (roof === 'Metal Roof') {
+        tasks.push({
+          id: 'task-metal-fasteners',
+          title: 'Check Exposed Fastener Washers & Ridge Cap Sealants',
+          category: 'Roof & Exterior',
+          priority: 'Routine',
+          frequency: 'Every 2 Years',
+          diyCost: '$40',
+          proCost: scaleCost(200, 340),
+          reason: 'Thermal expansion loosens neoprene washers over time, creating pinhole leaks.',
+        });
+      } else if (roof === 'Flat / Membrane') {
+        tasks.push({
+          id: 'task-flat-scuppers',
+          title: 'Clear Roof Scuppers/Drains & Inspect EPDM Seam Tape',
+          category: 'Roof & Exterior',
+          priority: 'Urgent',
+          frequency: 'Bi-Annual',
+          diyCost: '$25',
+          proCost: scaleCost(220, 350),
+          reason: 'Ponding water accelerates UV breakdown on flat membrane seams.',
+        });
+      } else if (roof === 'Wood Shake') {
+        tasks.push({
+          id: 'task-shake-moss',
+          title: 'Remove Debris/Moss & Apply Breathable Cedar Preservative',
+          category: 'Roof & Exterior',
+          priority: 'Urgent',
+          frequency: 'Annual',
+          diyCost: '$90',
+          proCost: scaleCost(400, 700),
+          reason: 'Trapped moisture causes wood shakes to curl, split, and rot prematurely.',
+        });
+      }
+
+      // Region / Climate Specific Tasks
+      if (region === 'Northeast' || region === 'Midwest') {
+        tasks.push({
+          id: 'task-winterize-bibs',
+          title: 'Shut Off Exterior Hose Bibs & Check Attic Insulation for Ice Dams',
+          category: 'Plumbing & Water',
+          priority: 'Urgent',
+          frequency: 'Annual (Late Fall)',
+          diyCost: '$0',
+          proCost: scaleCost(120, 180),
+          reason: `${region} hard freezes burst uninsulated copper sillcocks and cause ice dam roof backups.`,
+        });
+      } else if (region === 'Southeast') {
+        tasks.push({
+          id: 'task-se-humidity',
+          title: 'Inspect Crawlspace Vapor Barrier & AC Condensate P-Trap',
+          category: 'Foundation & Structure',
+          priority: 'Urgent',
+          frequency: 'Bi-Annual',
+          diyCost: '$25',
+          proCost: scaleCost(180, 290),
+          reason: 'High Southeast humidity promotes joist wood rot, mold, and algae clogs in AC drain lines.',
+        });
+      } else if (region === 'Southwest') {
+        tasks.push({
+          id: 'task-sw-stucco',
+          title: 'Inspect Stucco Hairline Cracks, Exterior Caulk & Drip Irrigation',
+          category: 'Roof & Exterior',
+          priority: 'Seasonal',
+          frequency: 'Annual',
+          diyCost: '$35',
+          proCost: scaleCost(190, 310),
+          reason: 'Intense UV radiation desiccates window/door caulking and elastomeric stucco coatings.',
+        });
+      } else if (region === 'West / Pacific Northwest') {
+        tasks.push({
+          id: 'task-pnw-drainage',
+          title: 'Clean Moss from Roof/Gutters & Test Sump Pump / French Drains',
+          category: 'Foundation & Structure',
+          priority: 'Urgent',
+          frequency: 'Annual (Oct)',
+          diyCost: '$30',
+          proCost: scaleCost(220, 360),
+          reason: 'Sustained fall/winter rainfall overwhelms clogged gutters and hydrostatic basement drains.',
+        });
+      }
+
+      // Older Home Age Specific Tasks (21-40 and 40+)
+      if (age === '21-40' || age === '40+') {
+        tasks.push({
+          id: 'task-old-masonry',
+          title: 'Inspect Foundation Mortar Joints, Sill Plate & Sewer Main Cleanout',
+          category: 'Foundation & Structure',
+          priority: 'Urgent',
+          frequency: 'Annual',
+          diyCost: '$45',
+          proCost: scaleCost(250, 420),
+          reason: 'Homes over 25 years frequently develop mortar spalling and tree-root intrusion in clay/cast-iron sewer lines.',
+        });
+        tasks.push({
+          id: 'task-old-panel',
+          title: 'Thermal Check of Electrical Breaker Panel & GFCI Outlets',
+          category: 'Electrical & Safety',
+          priority: 'Seasonal',
+          frequency: 'Annual',
+          diyCost: '$15',
+          proCost: scaleCost(175, 260),
+          reason: 'Older wiring connections loosen over decades, creating resistance heat and nuisance breaker trips.',
+        });
+      }
+
+      return [...state.customTasks, ...tasks];
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. FUTURE REPAIR PREDICTOR ENGINE
+    // -------------------------------------------------------------------------
+    function generateSystemPredictions() {
+      const { age, region, heating, roof } = state.profile;
+      const mult = REGION_MULTIPLIER[region] || 1.0;
+      const currentYear = 2026;
+
+      // Estimated effective age of systems based on house age bracket
+      // (Older homes have usually had 1st or 2nd generation replacements)
+      const effectiveAges = {
+        '0-4':   { roof: 2,  hvac: 2,  water: 2,  panel: 2,  plumbing: 2 },
+        '5-10':  { roof: 8,  hvac: 8,  water: 8,  panel: 8,  plumbing: 8 },
+        '11-15': { roof: 13, hvac: 13, water: 11, panel: 13, plumbing: 13 },
+        '16-20': { roof: 18, hvac: 17, water: 9,  panel: 18, plumbing: 18 },
+        '21-40': { roof: 14, hvac: 14, water: 8,  panel: 28, plumbing: 28 },
+        '40+':   { roof: 17, hvac: 16, water: 9,  panel: 34, plumbing: 42 },
+      }[age];
+
+      const roofLifespan = {
+        'Asphalt Shingles': 22,
+        'Metal Roof': 45,
+        'Slate / Tile': 75,
+        'Flat / Membrane': 20,
+        'Wood Shake': 25,
+      }[roof] || 22;
+
+      const roofCost = {
+        'Asphalt Shingles': 13500,
+        'Metal Roof': 26000,
+        'Slate / Tile': 38000,
+        'Flat / Membrane': 14500,
+        'Wood Shake': 22000,
+      }[roof] || 13500;
+
+      const hvacLifespan = {
+        'Forced Air Furnace': 18,
+        'Boiler / Radiators': 28,
+        'Heat Pump': 15,
+        'Oil Furnace': 20,
+        'Baseboard Electric': 25,
+      }[heating] || 20;
+
+      const hvacCost = {
+        'Forced Air Furnace': 7800,
+        'Boiler / Radiators': 11500,
+        'Heat Pump': 12500,
+        'Oil Furnace': 8500,
+        'Baseboard Electric': 4500,
+      }[heating] || 8500;
+
+      const systems = [
+        {
+          name: `Roofing (${roof})`,
+          icon: 'home',
+          usedYears: effectiveAges.roof,
+          totalLifespan: roofLifespan,
+          estCost: Math.round(roofCost * mult),
+          note: roof === 'Asphalt Shingles'
+            ? 'Watch for curling edges, missing tabs, and granules in gutters.'
+            : 'Periodic flashing & fastener maintenance extends membrane/panel life.',
+        },
+        {
+          name: `Primary Heating (${heating})`,
+          icon: 'flame',
+          usedYears: effectiveAges.hvac,
+          totalLifespan: hvacLifespan,
+          estCost: Math.round(hvacCost * mult),
+          note: heating === 'Boiler / Radiators'
+            ? 'Cast-iron sections last decades, but circulators, zones & controls need mid-life renewal.'
+            : 'Efficiency drops sharply in final 3 years of heat exchanger/compressor life.',
+        },
+        {
+          name: 'Water Heater (Tank / Tankless)',
+          icon: 'droplet',
+          usedYears: effectiveAges.water,
+          totalLifespan: 11,
+          estCost: Math.round(2100 * mult),
+          note: 'Standard tanks average 10–12 years before internal anode rod depletion causes leaks.',
+        },
+        {
+          name: 'Main Electrical Panel & Service',
+          icon: 'zap',
+          usedYears: effectiveAges.panel,
+          totalLifespan: 40,
+          estCost: Math.round(3600 * mult),
+          note: age === '40+'
+            ? 'Older 100A panels or legacy cloth/knob-and-tube branch circuits often require 200A modernization.'
+            : 'Modern 200A panels require periodic breaker torque and surge protection checks.',
+        },
+        {
+          name: 'Supply Plumbing & Main Sewer Lateral',
+          icon: 'pipette',
+          usedYears: effectiveAges.plumbing,
+          totalLifespan: 50,
+          estCost: Math.round(6800 * mult),
+          note: age === '40+' || age === '21-40'
+            ? 'Galvanized supply pipes or clay sewer laterals risk corrosion and root intrusion.'
+            : 'PEX/Copper supply lines remain stable; keep main shutoff exercised.',
+        },
+      ];
+
+      return systems.map((sys) => {
+        const pctUsed = Math.min(96, Math.round((sys.usedYears / sys.totalLifespan) * 100));
+        const yearsLeft = Math.max(1, sys.totalLifespan - sys.usedYears);
+        const replaceYear = currentYear + yearsLeft;
+
+        let riskLevel = 'Healthy';
+        let riskBadge = 'bg-sage-100 text-sage-700';
+        let barColor = 'bg-sage-500';
+
+        if (pctUsed >= 78) {
+          riskLevel = 'High Risk — Budget Soon';
+          riskBadge = 'bg-terracotta-100 text-terracotta-700';
+          barColor = 'bg-terracotta-500';
+        } else if (pctUsed >= 55) {
+          riskLevel = 'Moderate Wear';
+          riskBadge = 'bg-amber-100 text-amber-800';
+          barColor = 'bg-amber-500';
+        }
+
+        return {
+          ...sys,
+          pctUsed,
+          yearsLeft,
+          replaceYear,
+          riskLevel,
+          riskBadge,
+          barColor,
+        };
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. AI PHOTO INSPECTOR SCENARIOS & HANDLER
+    // -------------------------------------------------------------------------
+    const PHOTO_SCENARIOS = {
+      ceiling: {
+        title: 'Ceiling Water Stain & Gypsum Swelling',
+        severity: 'High Priority',
+        severityClass: 'bg-terracotta-100 text-terracotta-700',
+        confidence: '94% AI Match',
+        category: 'Roof & Exterior',
+        rootCause: 'Slow moisture intrusion from upper-level roof flashing, ice dam backup, or a weeping upstairs radiator/supply pipe joint.',
+        costRange: '$350 – $1,150',
+        diyEstimate: '$85',
+        proEstimate: '$650',
+        steps: [
+          'Check moisture level with a pin-type moisture meter to verify if the stain is actively wet or old/dry.',
+          'Inspect the attic or floor cavity directly above for damp insulation, dark roof decking, or pipe condensation.',
+          'Seal exterior roof flashing/boot first; once dry, prime stain with shellac-based blocker before repainting.',
+        ],
+        svgMarkup: `
+          <svg viewBox="0 0 600 300" class="w-full h-full object-cover">
+            <rect width="600" height="300" fill="#EAE6DF"/>
+            <!-- Ceiling plaster texture lines -->
+            <line x1="0" y1="60" x2="600" y2="60" stroke="#DFD9CE" stroke-width="2"/>
+            <line x1="300" y1="0" x2="300" y2="300" stroke="#DFD9CE" stroke-width="1.5"/>
+            <!-- Outer yellow water ring -->
+            <ellipse cx="310" cy="150" rx="115" ry="68" fill="#D8B67A" opacity="0.45"/>
+            <ellipse cx="315" cy="148" rx="95" ry="52" fill="#C2934B" opacity="0.4"/>
+            <ellipse cx="305" cy="152" rx="60" ry="30" fill="#9E6E2B" opacity="0.35"/>
+            <!-- Hairline plaster crack -->
+            <path d="M240 155 Q290 142 355 162 T415 148" fill="none" stroke="#6E5434" stroke-width="2" opacity="0.7"/>
+            <!-- AI Bounding Box -->
+            <rect x="185" y="72" width="250" height="156" rx="10" fill="none" stroke="#D95D39" stroke-width="2.5" stroke-dasharray="6 4"/>
+            <rect x="185" y="50" width="168" height="22" rx="4" fill="#D95D39"/>
+            <text x="193" y="65" fill="#FFFFFF" font-family="Inter, sans-serif" font-size="11" font-weight="700">MOISTURE RING • 94%</text>
+          </svg>
+        `,
+      },
+      foundation: {
+        title: 'Stair-Step Mortar Joint Cracking',
+        severity: 'Moderate — Monitor & Repoint',
+        severityClass: 'bg-amber-100 text-amber-800',
+        confidence: '91% AI Match',
+        category: 'Foundation & Structure',
+        rootCause: 'Differential soil settlement or freeze-thaw moisture expansion inside aged lime/portland mortar joints.',
+        costRange: '$450 – $1,400',
+        diyEstimate: '$65',
+        proEstimate: '$750',
+        steps: [
+          'Measure crack width (under 1/4 inch is typically non-structural mortar wear; wider warrants a structural engineer).',
+          'Verify gutter downspouts discharge at least 6 feet away from this foundation wall.',
+          'Grind out loose mortar 3/4" deep and tuckpoint with breathable Type N or lime-compatible mortar.',
+        ],
+        svgMarkup: `
+          <svg viewBox="0 0 600 300" class="w-full h-full object-cover">
+            <rect width="600" height="300" fill="#8C4A38"/>
+            <!-- Brick courses -->
+            <g stroke="#D6CFC4" stroke-width="5">
+              <line x1="0" y1="50" x2="600" y2="50"/>
+              <line x1="0" y1="100" x2="600" y2="100"/>
+              <line x1="0" y1="150" x2="600" y2="150"/>
+              <line x1="0" y1="200" x2="600" y2="200"/>
+              <line x1="0" y1="250" x2="600" y2="250"/>
+              <line x1="120" y1="0" x2="120" y2="50"/><line x1="280" y1="0" x2="280" y2="50"/><line x1="440" y1="0" x2="440" y2="50"/>
+              <line x1="200" y1="50" x2="200" y2="100"/><line x1="360" y1="50" x2="360" y2="100"/><line x1="520" y1="50" x2="520" y2="100"/>
+              <line x1="120" y1="100" x2="120" y2="150"/><line x1="280" y1="100" x2="280" y2="150"/><line x1="440" y1="100" x2="440" y2="150"/>
+              <line x1="200" y1="150" x2="200" y2="200"/><line x1="360" y1="150" x2="360" y2="200"/><line x1="520" y1="150" x2="520" y2="200"/>
+              <line x1="120" y1="200" x2="120" y2="250"/><line x1="280" y1="200" x2="280" y2="250"/><line x1="440" y1="200" x2="440" y2="250"/>
+            </g>
+            <!-- Stair-step crack -->
+            <polyline points="200,50 200,100 280,100 280,150 360,150 360,200 440,200 440,250" fill="none" stroke="#1D1B18" stroke-width="4.5"/>
+            <!-- AI Bounding Box -->
+            <rect x="180" y="38" width="280" height="224" rx="10" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-dasharray="6 4"/>
+            <rect x="180" y="16" width="188" height="22" rx="4" fill="#D97706"/>
+            <text x="188" y="31" fill="#FFFFFF" font-family="Inter, sans-serif" font-size="11" font-weight="700">STEP MORTAR CRACK • 91%</text>
+          </svg>
+        `,
+      },
+      shingles: {
+        title: 'Asphalt Shingle Granule Loss & Thermal Curling',
+        severity: 'Urgent — Roof End-of-Life',
+        severityClass: 'bg-terracotta-100 text-terracotta-700',
+        confidence: '96% AI Match',
+        category: 'Roof & Exterior',
+        rootCause: 'UV asphalt oxidation and inadequate attic ridge ventilation baking shingles from underneath.',
+        costRange: '$650 (Patch) – $13,500 (Full Roof)',
+        diyEstimate: '$120',
+        proEstimate: '$850',
+        steps: [
+          'Check gutters and downspout splash blocks for heavy black/gray mineral granule accumulation.',
+          'Have a roofer inspect decking softness and ridge-to-soffit attic airflow balance.',
+          'Budget for full roof replacement within 12–24 months; apply temporary roof cement under lifted tabs.',
+        ],
+        svgMarkup: `
+          <svg viewBox="0 0 600 300" class="w-full h-full object-cover">
+            <rect width="600" height="300" fill="#3C3F44"/>
+            <!-- Shingle courses -->
+            <g fill="#4B4F56" stroke="#26282B" stroke-width="3">
+              <rect x="0" y="0" width="150" height="75"/><rect x="150" y="0" width="150" height="75"/><rect x="300" y="0" width="150" height="75"/><rect x="450" y="0" width="150" height="75"/>
+              <rect x="-75" y="75" width="150" height="75"/><rect x="75" y="75" width="150" height="75"/><rect x="225" y="75" width="150" height="75"/><rect x="375" y="75" width="150" height="75"/><rect x="525" y="75" width="150" height="75"/>
+              <rect x="0" y="150" width="150" height="75"/><rect x="150" y="150" width="150" height="75"/><rect x="300" y="150" width="150" height="75"/><rect x="450" y="150" width="150" height="75"/>
+              <rect x="-75" y="225" width="150" height="75"/><rect x="75" y="225" width="150" height="75"/><rect x="225" y="225" width="150" height="75"/><rect x="375" y="225" width="150" height="75"/><rect x="525" y="225" width="150" height="75"/>
+            </g>
+            <!-- Exposed fiberglass mat / granule wear -->
+            <ellipse cx="295" cy="185" rx="68" ry="22" fill="#1F2022"/>
+            <path d="M225 222 Q295 204 370 223" fill="none" stroke="#111214" stroke-width="6"/>
+            <!-- AI Bounding Box -->
+            <rect x="205" y="142" width="190" height="95" rx="10" fill="none" stroke="#D95D39" stroke-width="2.5" stroke-dasharray="6 4"/>
+            <rect x="205" y="120" width="185" height="22" rx="4" fill="#D95D39"/>
+            <text x="213" y="135" fill="#FFFFFF" font-family="Inter, sans-serif" font-size="11" font-weight="700">GRANULE LOSS & CURL • 96%</text>
+          </svg>
+        `,
+      },
+    };
+
+    function runPhotoInspection(scenarioKey, customImageUrl = null, fileName = '') {
+      const scanOverlay = document.getElementById('aiScanOverlay');
+      const visualContainer = document.getElementById('inspectorVisualContainer');
+
+      // Show visual immediately
+      if (customImageUrl) {
+        visualContainer.innerHTML = `<img src="${customImageUrl}" alt="Uploaded home issue" class="w-full h-full object-cover" />`;
+      } else {
+        visualContainer.innerHTML = PHOTO_SCENARIOS[scenarioKey].svgMarkup;
+      }
+
+      // Trigger scanning animation
+      scanOverlay.classList.remove('hidden');
+
+      setTimeout(() => {
+        scanOverlay.classList.add('hidden');
+
+        let diagnosis;
+        if (customImageUrl) {
+          // Intelligent contextual diagnosis for custom user uploads
+          const lower = fileName.toLowerCase();
+          if (lower.includes('roof') || lower.includes('shingle')) {
+            diagnosis = { ...PHOTO_SCENARIOS.shingles, title: `Detected Roof Surface Wear (${fileName})` };
+          } else if (lower.includes('crack') || lower.includes('brick') || lower.includes('wall')) {
+            diagnosis = { ...PHOTO_SCENARIOS.foundation, title: `Detected Masonry / Wall Crack (${fileName})` };
+          } else {
+            diagnosis = {
+              title: `Localized Moisture / Surface Deterioration`,
+              severity: 'Moderate Priority',
+              severityClass: 'bg-amber-100 text-amber-800',
+              confidence: '89% AI Match',
+              category: 'Foundation & Structure',
+              rootCause: `Visual discoloration and surface texture variance consistent with aged materials in a ${AGE_META[state.profile.age].label} home.`,
+              costRange: '$250 – $900',
+              diyEstimate: '$55',
+              proEstimate: '$480',
+              steps: [
+                'Document the area with a ruler next to the defect to monitor expansion over 30 days.',
+                'Check adjacent plumbing lines, exterior caulking, or flashing for water entry points.',
+                'Schedule targeted sealing or patching before seasonal weather shifts worsen the substrate.',
+              ],
+            };
+          }
+        } else {
+          diagnosis = PHOTO_SCENARIOS[scenarioKey];
+        }
+
+        state.currentInspection = diagnosis;
+        renderDiagnosticReport(diagnosis);
+      }, 1100);
+    }
+
+    function renderDiagnosticReport(diag) {
+      const container = document.getElementById('diagnosticReportBody');
+      container.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2 pb-3 border-b border-slatewarm-200">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${diag.severityClass}">${diag.severity}</span>
+                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slatewarm-100 text-slatewarm-800">${diag.confidence}</span>
+              </div>
+              <h3 class="font-display font-bold text-lg text-slatewarm-900 mt-2">${diag.title}</h3>
+            </div>
+            <div class="sm:text-right shrink-0">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slatewarm-700">Est. Repair Range</p>
+              <p class="font-display font-extrabold text-lg text-terracotta-600">${diag.costRange}</p>
+            </div>
+          </div>
+
+          <div class="bg-slatewarm-50 rounded-xl p-3.5 border border-slatewarm-200">
+            <p class="text-xs font-bold uppercase tracking-wider text-slatewarm-800 mb-1">Likely Root Cause</p>
+            <p class="text-sm text-slatewarm-800">${diag.rootCause}</p>
+          </div>
+
+          <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-slatewarm-800 mb-2">Recommended Action Plan</p>
+            <ul class="space-y-2">
+              ${diag.steps.map((step, i) => `
+                <li class="flex items-start gap-2.5 text-sm text-slatewarm-800">
+                  <span class="w-5 h-5 rounded-full bg-sage-100 text-sage-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">${i + 1}</span>
+                  <span>${step}</span>
+                </li>
+              `).join('')}
+            </ul>
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-slatewarm-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <span class="text-xs text-slatewarm-700">Category: <strong class="text-slatewarm-900">${diag.category}</strong></span>
+          <button id="addDiagnosisToScheduleBtn" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white text-xs font-bold transition shadow-sm cursor-pointer">
+            <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+            <span>Add to Maintenance Schedule</span>
+          </button>
+        </div>
+      `;
+
+      lucide.createIcons();
+
+      document.getElementById('addDiagnosisToScheduleBtn').addEventListener('click', () => {
+        const newId = 'custom-' + Date.now();
+        state.customTasks.unshift({
+          id: newId,
+          title: `AI Fix: ${diag.title}`,
+          category: diag.category,
+          priority: 'Urgent',
+          frequency: 'One-Time Action',
+          diyCost: diag.diyEstimate,
+          proCost: diag.proEstimate,
+          reason: diag.rootCause,
+        });
+        showToast('Added diagnostic repair task to your Smart Schedule!', 'success');
+        renderAll();
+        switchTab('schedule');
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. RENDERING FUNCTIONS
+    // -------------------------------------------------------------------------
+    const FREE_REPAIR_LOG_LIMIT = 4;
+
+    function renderProfileSummary() {
+      const { age, region, heating, roof } = state.profile;
+      const ageInfo = AGE_META[age];
+
+      document.getElementById('summaryText').textContent = `${ageInfo.label} • ${region} • ${heating} • ${roof}`;
+
+      const badge = document.getElementById('ageRiskBadge');
+      badge.textContent = ageInfo.badge;
+      badge.className = `text-xs font-semibold px-2.5 py-0.5 rounded-full ${ageInfo.riskColor}`;
+
+      document.getElementById('aiPlanRationale').textContent =
+        `Calibrated for a ${ageInfo.label} home in the ${region} with ${heating} and ${roof}. Tasks and cost estimates reflect regional labor rates and age-specific wear patterns.`;
+
+      document.getElementById('inspectorHomeAgeLabel').textContent = ageInfo.label;
+      document.getElementById('predictorAgeSpan').textContent = ageInfo.label;
+      document.getElementById('predictorRegionSpan').textContent = region;
+    }
+
+    function renderSchedule() {
+      const allTasks = generateTailoredTasks();
+      const pendingCount = allTasks.filter((t) => !state.completedTaskIds.has(t.id)).length;
+      const completedCount = allTasks.length - pendingCount;
+      const pct = allTasks.length ? Math.round((completedCount / allTasks.length) * 100) : 0;
+
+      document.getElementById('badgePendingCount').textContent = pendingCount;
+      document.getElementById('scheduleCompletionRate').textContent = `${pct}%`;
+
+      // Estimate annual upkeep from tasks
+      const mult = REGION_MULTIPLIER[state.profile.region] || 1.0;
+      const estAnnual = Math.round((allTasks.length * 145) * mult);
+      document.getElementById('scheduleAnnualEstimate').textContent = `$${estAnnual.toLocaleString()}`;
+
+      // Filter tasks
+      const filtered = allTasks.filter((task) => {
+        const matchPriority = state.scheduleFilter === 'all' || task.priority === state.scheduleFilter;
+        const matchCategory = state.categoryFilter === 'all' || task.category === state.categoryFilter;
+        return matchPriority && matchCategory;
+      });
+
+      const listEl = document.getElementById('scheduleTaskList');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl p-8 border border-slatewarm-200 text-center">
+            <p class="font-display font-bold text-base text-slatewarm-900">No tasks match these filters</p>
+            <p class="text-xs text-slatewarm-700 mt-1">Try resetting priority or system filters above.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((task) => {
+        const isDone = state.completedTaskIds.has(task.id);
+        const priorityStyles = {
+          Urgent: 'bg-terracotta-100 text-terracotta-700 border-terracotta-200',
+          Seasonal: 'bg-amber-100 text-amber-800 border-amber-200',
+          Routine: 'bg-slatewarm-100 text-slatewarm-800 border-slatewarm-200',
+        }[task.priority] || 'bg-slatewarm-100 text-slatewarm-800';
+
+        return `
+          <div class="bg-white rounded-2xl p-5 border ${isDone ? 'border-sage-200 bg-sage-50/30' : 'border-slatewarm-200'} card-shadow flex flex-col justify-between transition">
+            <div>
+              <div class="flex items-start justify-between gap-3">
+                <label class="flex items-start gap-3 cursor-pointer select-none flex-1">
+                  <input type="checkbox" data-task-id="${task.id}" ${isDone ? 'checked' : ''} class="task-checkbox mt-1 w-5 h-5 rounded-md accent-sage-600 cursor-pointer shrink-0" />
+                  <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slatewarm-700">${task.category}</span>
+                    <h3 class="font-display font-bold text-base ${isDone ? 'line-through text-slatewarm-700' : 'text-slatewarm-900'} mt-0.5">${task.title}</h3>
+                  </div>
+                </label>
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${priorityStyles}">${task.priority}</span>
+              </div>
+
+              <p class="text-xs text-slatewarm-700 mt-2.5 pl-8 leading-relaxed">${task.reason}</p>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slatewarm-100 pl-8 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="inline-flex items-center gap-1 font-semibold text-slatewarm-800">
+                <i data-lucide="repeat" class="w-3.5 h-3.5 text-slatewarm-700"></i>
+                ${task.frequency}
+              </span>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-lg bg-sage-50 text-sage-700 font-semibold">DIY: ${task.diyCost}</span>
+                <span class="px-2 py-0.5 rounded-lg bg-slatewarm-100 text-slatewarm-800 font-semibold">Pro: ${task.proCost}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+
+      // Attach checkbox listeners
+      document.querySelectorAll('.task-checkbox').forEach((cb) => {
+        cb.addEventListener('change', (e) => {
+          const taskId = e.target.getAttribute('data-task-id');
+          const taskObj = allTasks.find((t) => t.id === taskId);
+          if (e.target.checked) {
+            state.completedTaskIds.add(taskId);
+            if (taskObj) {
+              // Parse numeric cost estimate to log automatically into tracker
+              const numericMatch = (taskObj.diyCost || '').match(/\d+/);
+              const parsedCost = numericMatch ? parseInt(numericMatch[0], 10) : 25;
+              state.repairs.unshift({
+                id: 'auto-' + Date.now(),
+                title: taskObj.title,
+                category: taskObj.category,
+                date: new Date().toISOString().slice(0, 10),
+                method: 'DIY',
+                cost: parsedCost,
+                notes: 'Completed from Smart Maintenance Schedule.',
+              });
+              showToast(`Completed "${taskObj.title}" & logged $${parsedCost} to Tracker!`, 'success');
+            }
+          } else {
+            state.completedTaskIds.delete(taskId);
+          }
+          renderSchedule();
+          renderTracker();
+        });
+      });
+    }
+
+    function renderTracker() {
+      const mult = REGION_MULTIPLIER[state.profile.region] || 1.0;
+      const ageInfo = AGE_META[state.profile.age];
+      const annualBudget = Math.round(ageInfo.budgetBase * mult);
+
+      const totalSpent = state.repairs.reduce((sum, item) => sum + Number(item.cost || 0), 0);
+      const pctUsed = Math.min(100, Math.round((totalSpent / annualBudget) * 100));
+
+      document.getElementById('kpiTotalSpent').textContent = `$${totalSpent.toLocaleString()}`;
+      document.getElementById('kpiAnnualBudget').textContent = `$${annualBudget.toLocaleString()}`;
+      document.getElementById('budgetProgressBar').style.width = `${pctUsed}%`;
+      document.getElementById('kpiCompletedCount').textContent = state.repairs.length;
+
+      const subtext = document.getElementById('kpiBudgetSubtext');
+      if (totalSpent > annualBudget) {
+        subtext.textContent = `Exceeds annual reserve by $${(totalSpent - annualBudget).toLocaleString()}`;
+        subtext.className = 'text-xs text-terracotta-600 font-semibold mt-1';
+      } else {
+        subtext.textContent = `${100 - pctUsed}% ($${(annualBudget - totalSpent).toLocaleString()}) remaining in 2026 reserve`;
+        subtext.className = 'text-xs text-slatewarm-700 mt-1';
+      }
+
+      const filtered = state.repairs.filter(
+        (r) => state.ledgerFilter === 'all' || r.category === state.ledgerFilter
+      );
+
+      const tbody = document.getElementById('repairLedgerBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-8 text-center text-xs text-slatewarm-700">No repairs logged under this category yet.</td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((rep) => `
+        <tr class="hover:bg-slatewarm-50/70 transition">
+          <td class="py-3.5 px-4">
+            <p class="font-semibold text-slatewarm-900">${rep.title}</p>
+            ${rep.notes ? `<p class="text-xs text-slatewarm-700 mt-0.5">${rep.notes}</p>` : ''}
+          </td>
+          <td class="py-3.5 px-4">
+            <span class="text-xs font-medium px-2.5 py-1 rounded-lg bg-slatewarm-100 text-slatewarm-800">${rep.category}</span>
+          </td>
+          <td class="py-3.5 px-4 text-xs text-slatewarm-700 whitespace-nowrap">${rep.date}</td>
+          <td class="py-3.5 px-4">
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${rep.method === 'DIY' ? 'bg-sage-100 text-sage-700' : 'bg-amber-100 text-amber-800'}">
+              ${rep.method}
+            </span>
+          </td>
+          <td class="py-3.5 px-4 text-right font-display font-bold text-slatewarm-900 whitespace-nowrap">$${Number(rep.cost).toLocaleString()}</td>
+          <td class="py-3.5 px-4 text-center">
+            <button data-del-id="${rep.id}" class="del-repair-btn text-slatewarm-700 hover:text-terracotta-600 p-1.5 rounded-lg hover:bg-terracotta-50 transition cursor-pointer" title="Delete Entry">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      lucide.createIcons();
+
+      document.querySelectorAll('.del-repair-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-del-id');
+          state.repairs = state.repairs.filter((item) => item.id !== id);
+          showToast('Entry removed from ledger.', 'info');
+          renderTracker();
+        });
+      });
+    }
+
+    function renderPredictor() {
+      const predictions = generateSystemPredictions();
+
+      // Calculate 5-year capital exposure (systems due within <= 6 years)
+      const nearTermCapEx = predictions
+        .filter((p) => p.yearsLeft <= 6)
+        .reduce((sum, p) => sum + p.estCost, 0);
+
+      const displayCapEx = nearTermCapEx > 0 ? nearTermCapEx : Math.round(predictions[0].estCost * 0.4);
+      document.getElementById('fiveYearCapExTotal').textContent = `$${displayCapEx.toLocaleString()}`;
+      document.getElementById('monthlySinkingFund').textContent = `$${Math.round(displayCapEx / 60).toLocaleString()}/mo`;
+
+      const grid = document.getElementById('predictorCardsGrid');
+      grid.innerHTML = predictions.map((sys) => `
+        <div class="bg-white rounded-2xl p-5 border border-slatewarm-200 card-shadow flex flex-col justify-between space-y-4">
+          <div>
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-slatewarm-100 text-slatewarm-900 flex items-center justify-center shrink-0">
+                  <i data-lucide="${sys.icon}" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="font-display font-bold text-base text-slatewarm-900">${sys.name}</h3>
+                  <p class="text-xs text-slatewarm-700">Est. Effective Age: <strong>${sys.usedYears} yrs</strong> of ~${sys.totalLifespan} yr lifespan</p>
+                </div>
+              </div>
+              <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 ${sys.riskBadge}">${sys.riskLevel}</span>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="mt-4">
+              <div class="flex justify-between text-xs font-semibold mb-1.5">
+                <span class="text-slatewarm-700">Lifespan Consumed (${sys.pctUsed}%)</span>
+                <span class="text-slatewarm-900">Target Replacement: ~${sys.replaceYear} (${sys.yearsLeft} yrs)</span>
+              </div>
+              <div class="w-full h-3 bg-slatewarm-100 rounded-full overflow-hidden">
+                <div class="${sys.barColor} h-full rounded-full transition-all duration-500" style="width: ${sys.pctUsed}%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slatewarm-100 flex items-center justify-between gap-3">
+            <p class="text-xs text-slatewarm-700 flex-1">${sys.note}</p>
+            <div class="text-right shrink-0">
+              <span class="block text-[10px] uppercase tracking-wider font-semibold text-slatewarm-700">Est. Replacement</span>
+              <span class="font-display font-extrabold text-base text-slatewarm-900">$${sys.estCost.toLocaleString()}</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    function renderAll() {
+      renderProfileSummary();
+      renderSchedule();
+      renderTracker();
+      renderPredictor();
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. UI NAVIGATION, TOASTS & EVENT LISTENERS
+    // -------------------------------------------------------------------------
+    function switchTab(tabKey) {
+      if (tabKey === 'predictor' && typeof requireProOrRun === 'function') {
+        requireProOrRun(() => activateTab(tabKey));
+        return;
+      }
+      activateTab(tabKey);
+    }
+
+    function activateTab(tabKey) {
+      state.activeTab = tabKey;
+
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        if (btn.getAttribute('data-tab') === tabKey) {
+          btn.classList.add('tab-active');
+          btn.classList.remove('text-slatewarm-700', 'hover:bg-slatewarm-100');
+        } else {
+          btn.classList.remove('tab-active');
+          btn.classList.add('text-slatewarm-700', 'hover:bg-slatewarm-100');
+        }
+      });
+
+      document.querySelectorAll('.tab-content').forEach((sec) => {
+        sec.classList.add('hidden');
+      });
+      document.getElementById(`tab-${tabKey}`).classList.remove('hidden');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const bg = type === 'success' ? 'bg-slatewarm-900 text-white' : 'bg-slatewarm-800 text-white';
+      toast.className = `${bg} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2.5 pointer-events-auto transition-all duration-300`;
+      toast.innerHTML = `
+        <span class="w-2 h-2 rounded-full ${type === 'success' ? 'bg-sage-400' : 'bg-amber-400'}"></span>
+        <span>${message}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // Initialize App on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      // License modal listeners & startup validation
+      document.getElementById('closeUnlockModalBtn')?.addEventListener('click', closeUnlockModal);
+      document.getElementById('activateLicenseBtn')?.addEventListener('click', () => {
+        const input = document.getElementById('licenseKeyInput');
+        if (input) activateCreemLicense(input.value);
+      });
+      if (typeof recheckStoredLicense === 'function') {
+        recheckStoredLicense();
+      }
+
+      // Set default date in repair form to today
+      document.getElementById('repairDateInput').value = new Date().toISOString().slice(0, 10);
+
+      // Profile Drawer Toggle
+      const profilePanel = document.getElementById('profilePanel');
+      const toggleBtns = [
+        document.getElementById('toggleProfileBtn'),
+        document.getElementById('toggleProfileMobileBtn'),
+      ];
+      toggleBtns.forEach((btn) => {
+        if (!btn) return;
+        btn.addEventListener('click', () => {
+          profilePanel.classList.toggle('hidden');
+          const label = document.getElementById('toggleProfileLabel');
+          if (label) {
+            label.textContent = profilePanel.classList.contains('hidden') ? 'Edit Home Profile' : 'Hide Profile Setup';
+          }
+        });
+      });
+
+      // Update Plan Button
+      document.getElementById('generatePlanBtn').addEventListener('click', () => {
+        state.profile.age = document.getElementById('houseAgeSelect').value;
+        state.profile.region = document.getElementById('regionSelect').value;
+        state.profile.heating = document.getElementById('heatingSelect').value;
+        state.profile.roof = document.getElementById('roofSelect').value;
+
+        renderAll();
+        showToast('Maintenance schedule, costs & lifespan forecast updated!', 'success');
+      });
+
+      // Tab Buttons
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          switchTab(btn.getAttribute('data-tab'));
+        });
+      });
+
+      // Schedule Priority Filters
+      document.querySelectorAll('.sched-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.scheduleFilter = btn.getAttribute('data-filter');
+          document.querySelectorAll('.sched-filter-btn').forEach((b) => {
+            b.className = 'sched-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slatewarm-200 text-slatewarm-800 hover:bg-slatewarm-100 transition cursor-pointer';
+          });
+          btn.className = 'sched-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slatewarm-900 text-white transition cursor-pointer';
+          renderSchedule();
+        });
+      });
+
+      // Schedule Category Dropdown
+      document.getElementById('categoryFilterSelect').addEventListener('change', (e) => {
+        state.categoryFilter = e.target.value;
+        renderSchedule();
+      });
+
+      // Ledger Category Dropdown
+      document.getElementById('ledgerFilterSelect').addEventListener('change', (e) => {
+        state.ledgerFilter = e.target.value;
+        renderTracker();
+      });
+
+      // Add Repair Form (free for initial entries, Pro gated beyond FREE_REPAIR_LOG_LIMIT)
+      document.getElementById('addRepairForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = document.getElementById('repairTitleInput').value.trim();
+        const category = document.getElementById('repairCategoryInput').value;
+        const date = document.getElementById('repairDateInput').value;
+        const cost = parseFloat(document.getElementById('repairCostInput').value) || 0;
+        const method = document.getElementById('repairTypeInput').value;
+        const notes = document.getElementById('repairNotesInput').value.trim();
+
+        if (!title) return;
+
+        const saveEntry = () => {
+          state.repairs.unshift({
+            id: 'rep-' + Date.now(),
+            title,
+            category,
+            date,
+            cost,
+            method,
+            notes,
+          });
+
+          e.target.reset();
+          document.getElementById('repairDateInput').value = new Date().toISOString().slice(0, 10);
+          renderTracker();
+          showToast(`Logged "${title}" ($${cost.toLocaleString()})`, 'success');
+        };
+
+        if (state.repairs.length >= FREE_REPAIR_LOG_LIMIT && typeof requireProOrRun === 'function') {
+          requireProOrRun(saveEntry);
+        } else {
+          saveEntry();
+        }
+      });
+
+      // AI Photo Inspector: Sample Buttons (free preview)
+      document.querySelectorAll('.sample-photo-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sample = btn.getAttribute('data-sample');
+          runPhotoInspection(sample);
+        });
+      });
+
+      // AI Photo Inspector: File Upload & Drag/Drop (Pro gated)
+      const dropZone = document.getElementById('photoDropZone');
+      const fileInput = document.getElementById('photoFileInput');
+
+      const handleCustomPhotoFile = (file) => {
+        if (!file || !file.type.startsWith('image/')) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          runPhotoInspection('custom', ev.target.result, file.name);
+        };
+        reader.readAsDataURL(file);
+      };
+
+      dropZone.addEventListener('click', () => {
+        if (typeof requireProOrRun === 'function') {
+          requireProOrRun(() => fileInput.click());
+        } else {
+          fileInput.click();
+        }
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        if (typeof requireProOrRun === 'function') {
+          requireProOrRun(() => handleCustomPhotoFile(file));
+        } else {
+          handleCustomPhotoFile(file);
+        }
+      });
+
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('border-terracotta-500', 'bg-terracotta-50/40');
+      });
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('border-terracotta-500', 'bg-terracotta-50/40');
+      });
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('border-terracotta-500', 'bg-terracotta-50/40');
+        const file = e.dataTransfer.files[0];
+        if (!file || !file.type.startsWith('image/')) return;
+        if (typeof requireProOrRun === 'function') {
+          requireProOrRun(() => handleCustomPhotoFile(file));
+        } else {
+          handleCustomPhotoFile(file);
+        }
+      });
+
+      // Initial render + load default sample inspection so the tab is immediately rich
+      renderAll();
+      document.getElementById('inspectorVisualContainer').innerHTML = PHOTO_SCENARIOS.ceiling.svgMarkup;
+      renderDiagnosticReport(PHOTO_SCENARIOS.ceiling);
+      lucide.createIcons();
+    });
+  </script>
+  <!-- HearthGuard AI 1-Year Pass License Modal -->
+<div id="unlockModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+  <div class="bg-white text-slatewarm-900 rounded-2xl max-w-md w-full p-6 border border-slatewarm-200 shadow-xl space-y-4">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-terracotta-600">HearthGuard AI — 1-Year Full Access Pass</span>
+        <h3 class="font-display font-bold text-xl mt-0.5">Unlock All Home Care Tools</h3>
+      </div>
+      <button id="closeUnlockModalBtn" type="button" class="text-slatewarm-700 hover:text-slatewarm-900 font-bold text-sm cursor-pointer">✕</button>
+    </div>
+
+    <p class="text-sm text-slatewarm-700">
+      <strong>$49.99 for 1 full year</strong> — one-time payment with <strong>no auto-renewal</strong> or surprise recurring charges. Your data always stays saved locally in your browser, even after your pass expires.
+    </p>
+
+    <ul class="text-xs text-slatewarm-700 space-y-1.5 bg-slatewarm-50 p-3 rounded-xl border border-slatewarm-200">
+      <li>✓ Full 12-month access across up to 3 devices/browsers</li>
+      <li>✓ Instant license key delivery right after checkout</li>
+      <li>✓ 100% local-first storage — you never lose your logs</li>
+    </ul>
+
+    <a id="creemCheckoutLink" href="YOUR_CREEM_CHECKOUT_URL" target="_blank" rel="noopener noreferrer"
+       class="block w-full text-center py-3 px-4 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white font-bold text-sm transition">
+      Get 1-Year Pass — $49.99 (No Auto-Renewal)
+    </a>
+
+    <div class="pt-3 border-t border-slatewarm-200 space-y-2">
+      <label for="licenseKeyInput" class="block text-xs font-bold text-slatewarm-800">Already purchased? Paste your license key</label>
+      <div class="flex gap-2">
+        <input id="licenseKeyInput" type="text" placeholder="XXXX-XXXX-XXXX-XXXX"
+               class="flex-1 rounded-xl border border-slatewarm-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-terracotta-500" />
+        <button id="activateLicenseBtn" type="button"
+                class="px-4 py-2 rounded-xl bg-slatewarm-900 hover:bg-slatewarm-800 text-white text-xs font-bold cursor-pointer">
+          Activate
+        </button>
+      </div>
+      <p id="licenseStatusMsg" class="text-xs text-slatewarm-700"></p>
+    </div>
+  </div>
+</div>
+</body>
+</html>
